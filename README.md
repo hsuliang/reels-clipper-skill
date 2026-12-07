@@ -21,9 +21,9 @@
 複製以下提示詞貼到 Antigravity 對話框，它會自動幫你下載並安裝到正確的全域 Skills 目錄（同時支援 macOS 與 Windows）：
 
 ```text
-請幫我安裝這個 GitHub 上的 Antigravity Skill：https://github.com/hsuliang/reels-clipper-skill
+請幫我安裝並設定這個 GitHub 上的 Antigravity Skill：https://github.com/hsuliang/reels-clipper-skill
 1. 請依我目前的作業系統，將它 clone 或下載安裝到全域 Skills 目錄（macOS/Linux 為 ~/.gemini/antigravity/skills/reels-clipper/；Windows 為 %USERPROFILE%\.gemini\antigravity\skills\reels-clipper\）。
-2. 安裝完成後，幫我檢查本機是否已具備 python3、ffmpeg、ffprobe、yt-dlp 與 Chrome/Edge，若有缺少請給我對應系統的一行安裝指令。
+2. 幫我檢查本機是否已安裝 python3、ffmpeg、ffprobe、yt-dlp 與 Chrome/Edge；如果缺少任何套件，請直接幫我用系統套件管理工具安裝完成（macOS 用 Homebrew，Windows 用 winget），安裝後驗證所有指令都能正常執行，並告訴我已經可以開始使用了。
 ```
 
 ### 方法二：手動複製安裝

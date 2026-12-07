@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# Keep personal brand assets local (never leak private IP to GitHub)
+assets/*.png
+assets/*.jpg
+assets/*.jpeg
+assets/scenes/

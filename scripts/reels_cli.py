@@ -247,7 +247,7 @@ html, body {
     radial-gradient(circle at 50% 46%, rgba(245,184,46,0.12) 0%, transparent 55%);
 }
 .bg-photo { background-size: cover; background-position: center; }
-.photo-scrim { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(11,17,30,0.82) 0%, rgba(11,17,30,0.48) 44%, rgba(11,17,30,0.88) 100%); }
+.photo-scrim { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(11,17,30,0.86) 0%, rgba(11,17,30,0.12) 24%, rgba(11,17,30,0.08) 64%, rgba(11,17,30,0.90) 100%); }
 .custom-scrim { position: absolute; inset: 0; z-index: 1; background: rgba(11,17,30,0.18); }
 .top-bar {
   position: relative; z-index: 10; width: 100%;
@@ -309,6 +309,33 @@ def file_to_data_uri(path_str: str) -> str:
     b64 = base64.b64encode(p.read_bytes()).decode("ascii")
     return f"data:{mime};base64,{b64}"
 
+def get_image_dimensions(path_str: str):
+    """Pure-Python PNG/JPEG dimension reader (zero external dependencies) for Aspect-Ratio Guard."""
+    data = Path(path_str).read_bytes()
+    # PNG header
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+        w = int.from_bytes(data[16:20], "big")
+        h = int.from_bytes(data[20:24], "big")
+        return w, h
+    # JPEG SOF parser
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3):
+                h = int.from_bytes(data[i + 5:i + 7], "big")
+                w = int.from_bytes(data[i + 7:i + 9], "big")
+                return w, h
+            if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                i += 2
+            else:
+                seg_len = int.from_bytes(data[i + 2:i + 4], "big")
+                i += 2 + seg_len
+    return None, None
+
 def cmd_render_frames(args):
     browser = find_headless_browser()
     out_dir = Path(args.out_dir)
@@ -345,10 +372,29 @@ def cmd_render_frames(args):
         # Priority: explicit per-beat bg_image -> role custom bg (cover/outro/main) -> CSS bg_class
         role = b.get("bg_role", "main")
         img_path = b.get("bg_image") or bg_defaults.get(role) or bg_defaults.get("main")
+        stage_html = b.get("stage_html", "")
         if img_path and Path(img_path).exists():
-            bg_class = "bg-photo"
-            bg_style = f"background-image:url('{file_to_data_uri(img_path)}');"
-            scrim = '<div class="photo-scrim"></div>' if b.get("bg_image") else '<div class="custom-scrim"></div>'
+            iw, ih = get_image_dimensions(img_path)
+            # Aspect-Ratio Guard: never stretch/crop a landscape image (w > h) into full-bleed 9:16!
+            if iw and ih and iw > ih:
+                print(f"[Aspect-Ratio Guard] {bid}: {Path(img_path).name} is landscape ({iw}x{ih}); auto-framing inside safe 16:9 card.")
+                framed_uri = file_to_data_uri(img_path)
+                framed_card = (
+                    f'<div class="cream-card" style="padding:20px; margin-bottom:20px;">'
+                    f'<div style="width:100%; aspect-ratio:16/9; border-radius:18px; '
+                    f'background-image:url(\'{framed_uri}\'); background-size:cover; background-position:center;"></div></div>'
+                )
+                stage_html = framed_card + stage_html
+                # Keep fallback custom bg_main or built-in dark grid behind the framed card
+                fallback_bg = bg_defaults.get("main")
+                if fallback_bg and Path(fallback_bg).exists() and fallback_bg != img_path:
+                    bg_class = "bg-photo"
+                    bg_style = f"background-image:url('{file_to_data_uri(fallback_bg)}');"
+                    scrim = '<div class="custom-scrim"></div>'
+            else:
+                bg_class = "bg-photo"
+                bg_style = f"background-image:url('{file_to_data_uri(img_path)}');"
+                scrim = '<div class="photo-scrim"></div>' if b.get("bg_image") else '<div class="custom-scrim"></div>'
 
         header_html = ""
         if b.get("pill"):
@@ -372,7 +418,7 @@ def cmd_render_frames(args):
 
         doc = f"""<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><style>{BASE_CSS}</style></head>
 <body><div class="canvas {bg_class}" style="{bg_style}">{scrim}{wm_html}{header_html}
-<div class="stage">{b.get("stage_html", "")}</div>{sub_html}</div></body></html>"""
+<div class="stage">{stage_html}</div>{sub_html}</div></body></html>"""
 
         hp = html_dir / f"{bid}.html"
         pp = frames_dir / f"{bid}.png"

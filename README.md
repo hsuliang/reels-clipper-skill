@@ -24,14 +24,14 @@
 
 ```text
 請幫我安裝並設定這個 GitHub 上的 Antigravity Skill：https://github.com/hsuliang/reels-clipper-skill
-1. 請依我目前的作業系統，將它 clone 或下載安裝到全域 Skills 目錄（macOS/Linux 為 ~/.gemini/antigravity/skills/reels-clipper/；Windows 為 %USERPROFILE%\.gemini\antigravity\skills\reels-clipper\）。
+1. 請依我目前的作業系統，將它 clone 或下載安裝到全域 Skills 目錄（macOS/Linux 為 ~/.gemini/config/skills/reels-clipper/；Windows 為 %USERPROFILE%\.gemini\config\skills\reels-clipper\）。
 2. 幫我檢查本機是否已安裝 python3、ffmpeg、ffprobe、yt-dlp 與 Chrome/Edge；如果缺少任何套件，請直接幫我用系統套件管理工具安裝完成（macOS 用 Homebrew，Windows 用 winget），安裝後驗證所有指令都能正常執行，並告訴我已經可以開始使用了。
 ```
 
 ### 方法二：手動複製安裝
 將整個資料夾下載／複製到 Antigravity 的全域 Skills 目錄即可跨專案使用：
-- **macOS / Linux**：`~/.gemini/antigravity/skills/reels-clipper/`
-- **Windows**：`%USERPROFILE%\.gemini\antigravity\skills\reels-clipper\`
+- **macOS / Linux**：`~/.gemini/config/skills/reels-clipper/`
+- **Windows**：`%USERPROFILE%\.gemini\config\skills\reels-clipper\`
 
 ## 使用方式
 在 Antigravity 對話框中直接輸入：

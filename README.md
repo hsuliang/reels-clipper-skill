@@ -1,24 +1,26 @@
-# Reels Clipper Skill (`reels-clipper`)
+# Reels Clipper Skill (`reels-clipper` v3.0)
 
-跨平台（macOS / Windows / Linux）Antigravity Agent Skill：只要丟一個 **YouTube 連結** 或 **本地影片檔**，就能自動保留**100% 原始聲音**，依**資訊密度**自動分段（固定附贈 **30 秒精彩預告** 與 **不分段全集精華** 選項），套用自訂或內建深色 UI 底圖與**特黑粗黑體**字幕，批次輸出 9:16 直式 Reels 短影音。
+跨平台（macOS / Windows / Linux）Antigravity Agent Skill：只要丟一個 **YouTube 連結** 或 **本地影片檔**，就能自動抓取（或轉錄）字幕、**自動清稿**、依**資訊密度**自動分段，並支援 **預設字卡模式** 與 **完整圖文插畫海報模式**，保留 **100% 原始聲音**批次輸出 9:16 直式 Reels 短影音！
 
-## 功能特色
-- **100% 原始聲音剪輯**：直接擷取原片精華句，支援 `1.0x` 原速或 `1.08x` 微加速，內建防爆音微淡入淡出與響度標準化。
-- **資訊密度自動分段 ＋ 30 秒精彩預告（Part 0）**：自動排除寒暄與離題段落，提供 `Part 0 30秒預告`、`全集精華（不分段）`、`Part 1..N` 讓使用者**複選批次輸出**。
-- **自訂 9:16 品牌底圖**：支援 `--bg-cover`（開場）、`--bg-main`（內文）、`--bg-outro`（結尾收藏卡），或直接將 `bg_cover.png` / `bg_main.png` / `bg_outro.png` 放入 `assets/` 資料夾自動套用。
-- **嚴守 Reels 安全區 ＋ 特黑粗黑體**：避開 FB/IG 右側互動鈕與底部文案列，卡片精簡關鍵詞不與粗黑體字幕重複。
-- **macOS ＋ Windows 跨平台相容**：自動偵測 Chrome / Edge、macOS `aac_at` 與 Windows `aac` 兩階段封裝、跨平台 `ffprobe`＋`volumedetect` 音訊驗證。
+## 功能特色（v3.0 收斂版）
+- **三層字幕備援＋自動清稿**：優先抓 YouTube 內建字幕／本地 `.srt`，無字幕則自動支援 Whisper 轉錄；自動修正辨識錯字與去除字幕贅字。
+- **資訊密度自動分段＋複選批次輸出**：固定提供 `Part 0（30 秒精彩預告）`、`全集精華（不分段）`、`Part 1..N` 讓使用者複選，並先秀出**關鍵影格分鏡表**確認再出片。
+- **兩大視覺模式自由切換**：
+  - **預設字卡模式**：內建深海軍藍科技 UI ＋ 暖米白字卡 ＋ 頂部進度點 ＋ 底部**特黑粗黑體**字幕，10 秒極速出片。
+  - **完整圖文插畫海報模式**：依確認後的關鍵影格分鏡表，自動產出 **5 張 9:16 完整圖文海報生圖提示詞**（可選「海報＋底部粗黑體字幕〔預留底部 28%〕」或「純海報無動態字幕〔預留底部 18%〕」），使用者在 ChatGPT／Midjourney 帶入自己的角色生完丟進資料夾，立刻無遮擋對齊原音封裝成片！
+- **100% 原始聲音＋跨平台驗證**：支援 `1.0x` 原速或 `1.08x` 微加速，自動偵測 Chrome / Edge、macOS `aac_at` 與 Windows `aac` 兩階段封裝、橫圖比例防呆，並強制執行 `ffprobe`＋`volumedetect` 確保每支影片都有聲清晰。
 
 ## 環境需求
 - Python 3.9+
 - `ffmpeg` 與 `ffprobe`（已加入系統 PATH）
 - `yt-dlp`（處理 YouTube 連結用，已加入系統 PATH）
 - Google Chrome 或 Microsoft Edge
+- *(選配，處理無字幕影片用)* `faster-whisper` 或 `openai-whisper`
 
 ## 安裝方式
 
 ### 方法一：直接請 Antigravity 一鍵安裝（推薦）
-複製以下提示詞貼到 Antigravity 對話框，它會自動幫你下載並安裝到正確的全域 Skills 目錄（同時支援 macOS 與 Windows）：
+複製以下提示詞貼到 Antigravity 對話框，它會自動幫你下載安裝並補齊缺少的系統套件（同時支援 macOS 與 Windows）：
 
 ```text
 請幫我安裝並設定這個 GitHub 上的 Antigravity Skill：https://github.com/hsuliang/reels-clipper-skill
@@ -33,9 +35,7 @@
 
 ## 使用方式
 在 Antigravity 對話框中直接輸入：
-- **兩段式確認（預設，可複選分段與風格）**：
+- **標準互動模式（分段複選 → 分鏡確認 → 選預設字卡或 5 張插畫海報提示詞）**：
   `幫我把這支影片剪成 Reels：<YouTube 連結或本地影片路徑>`
-- **一鍵直接輸出**：
+- **一鍵直接輸出（跳過確認，用預設字卡直出）**：
   `幫我把這支影片直接輸出 Reels：<YouTube 連結或本地影片路徑>`
-- **搭配自訂底圖**：
-  `幫我把這支影片剪成 Reels：<YouTube 連結>，底圖在工作資料夾中`

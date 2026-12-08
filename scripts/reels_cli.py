@@ -371,6 +371,7 @@ def cmd_render_frames(args):
 
         # Priority: explicit per-beat bg_image -> role custom bg (cover/outro/main) -> CSS bg_class
         role = b.get("bg_role", "main")
+        poster_mode = bool(b.get("poster_mode", False))
         img_path = b.get("bg_image") or bg_defaults.get(role) or bg_defaults.get("main")
         stage_html = b.get("stage_html", "")
         if img_path and Path(img_path).exists():
@@ -385,7 +386,6 @@ def cmd_render_frames(args):
                     f'background-image:url(\'{framed_uri}\'); background-size:cover; background-position:center;"></div></div>'
                 )
                 stage_html = framed_card + stage_html
-                # Keep fallback custom bg_main or built-in dark grid behind the framed card
                 fallback_bg = bg_defaults.get("main")
                 if fallback_bg and Path(fallback_bg).exists() and fallback_bg != img_path:
                     bg_class = "bg-photo"
@@ -394,10 +394,14 @@ def cmd_render_frames(args):
             else:
                 bg_class = "bg-photo"
                 bg_style = f"background-image:url('{file_to_data_uri(img_path)}');"
-                scrim = '<div class="photo-scrim"></div>' if b.get("bg_image") else '<div class="custom-scrim"></div>'
+                if poster_mode:
+                    # Complete 9:16 illustrated poster: zero dark scrim, zero clutter!
+                    scrim = ""
+                else:
+                    scrim = '<div class="photo-scrim"></div>' if b.get("bg_image") else '<div class="custom-scrim"></div>'
 
         header_html = ""
-        if b.get("pill"):
+        if b.get("pill") and not poster_mode:
             theme = b.get("theme", "gold")
             dots_html = ""
             if b.get("step_total"):
@@ -417,8 +421,8 @@ def cmd_render_frames(args):
             sub_html = f'<div class="subtitle-wrap"><div class="subtitle-box"><div class="subtitle-text">{b["subtitle_html"]}</div></div></div>'
 
         doc = f"""<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><style>{BASE_CSS}</style></head>
-<body><div class="canvas {bg_class}" style="{bg_style}">{scrim}{wm_html}{header_html}
-<div class="stage">{stage_html}</div>{sub_html}</div></body></html>"""
+<body><div class="canvas {bg_class}" style="{bg_style}">{scrim}{"" if poster_mode else wm_html}{header_html}
+<div class="stage">{"" if poster_mode else stage_html}</div>{sub_html}</div></body></html>"""
 
         hp = html_dir / f"{bid}.html"
         pp = frames_dir / f"{bid}.png"
@@ -483,14 +487,71 @@ def cmd_mux_video(args):
     for l in vol_lines:
         print(l.strip())
 
+def cmd_transcribe(args):
+    """Fallback local transcription when a YouTube or local video has no built-in subtitles."""
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    src = args.source
+    audio_path = out_dir / "transcribe_audio.m4a"
+    if src.startswith("http://") or src.startswith("https://"):
+        subprocess.check_call([
+            "yt-dlp", "--no-check-certificates", "-f", "bestaudio[ext=m4a]/bestaudio",
+            "-o", str(audio_path), src
+        ])
+    else:
+        audio_path = Path(src)
+
+    # Try faster-whisper, then openai-whisper CLI
+    try:
+        from faster_whisper import WhisperModel
+        model = WhisperModel(args.model, compute_type="int8")
+        segments, _ = model.transcribe(str(audio_path), language="zh")
+        lines = []
+        for seg in segments:
+            s, e = seg.start, seg.end
+            txt = seg.text.strip()
+            if txt:
+                lines.append(f"{s:7.2f} -> {e:7.2f} ({int(s//60):02d}:{s%60:05.2f}) | {txt}")
+        (out_dir / "transcript_ms.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"OK [faster-whisper]: {len(lines)} lines saved to {out_dir / 'transcript_ms.txt'}")
+        return
+    except ImportError:
+        pass
+
+    whisper_cli = shutil.which("whisper")
+    if whisper_cli:
+        subprocess.check_call([
+            whisper_cli, str(audio_path), "--model", args.model, "--language", "Chinese",
+            "--output_format", "json", "--output_dir", str(out_dir)
+        ])
+        jpath = out_dir / f"{audio_path.stem}.json"
+        jdata = json.loads(jpath.read_text(encoding="utf-8"))
+        lines = []
+        for seg in jdata.get("segments", []):
+            s, e, txt = seg["start"], seg["end"], seg["text"].strip()
+            if txt:
+                lines.append(f"{s:7.2f} -> {e:7.2f} ({int(s//60):02d}:{s%60:05.2f}) | {txt}")
+        (out_dir / "transcript_ms.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"OK [whisper CLI]: {len(lines)} lines saved to {out_dir / 'transcript_ms.txt'}")
+        return
+
+    print("ERROR: No local Whisper installed (install faster-whisper or openai-whisper).", file=sys.stderr)
+    sys.exit(2)
+
 def main():
-    p = argparse.ArgumentParser(description="reels-clipper v2 cross-platform helper CLI")
+    p = argparse.ArgumentParser(description="reels-clipper v3.0 cross-platform helper CLI")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     p1 = sub.add_parser("fetch-transcript")
     p1.add_argument("url")
     p1.add_argument("--out-dir", required=True)
     p1.set_defaults(func=cmd_fetch_transcript)
+
+    p1b = sub.add_parser("transcribe")
+    p1b.add_argument("source")
+    p1b.add_argument("--out-dir", required=True)
+    p1b.add_argument("--model", default="small")
+    p1b.set_defaults(func=cmd_transcribe)
 
     p2 = sub.add_parser("cut-clips")
     p2.add_argument("--source", required=True)

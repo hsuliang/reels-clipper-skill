@@ -5,15 +5,15 @@ description: >
   local video file into one or more 9:16 vertical educational Reels (Facebook
   Reels / IG Reels / YouTube Shorts) using the speaker's 100% original voice.
   Supports no-caption Whisper fallback, mandatory transcript cleaning,
-  information-density auto-segmentation (including a ~30s Teaser and single
-  Full-Episode option) with multi-select export, keyframe storyboard approval,
-  and two clean visual paths: (A) Built-in Dark-UI Card Mode, or (B) Complete
-  9:16 Illustrated Poster Mode (generates 5 tailored infographic poster prompts
-  with safe-zone margins for the user to generate in ChatGPT/Midjourney and drop
-  in, with optional bottom heavy-bold subtitles).
+  information-density auto-segmentation (including ~30s Teaser & Full-Episode),
+  mode-first selection, plain-text keyframe storyboard approval (no blind
+  popups), and two clean visual paths: (A) Built-in Dark-UI Card Mode, or
+  (B1/B2) Complete 9:16 Illustrated Poster Mode with native sequential
+  generation (anti-503 backoff + full 5-prompt external fallback) or direct
+  external prompt export.
 ---
 
-# Reels Clipper Skill v3.0（跨平台原音 Reels 收斂版工作流）
+# Reels Clipper Skill v3.1（跨平台原音 Reels 互動優化版）
 
 Turns any YouTube URL or local video file into one or more **9:16 vertical Reels (`1080×1920`)** preserving **100% original voice**, with a clean, zero-friction, cross-platform workflow for macOS and Windows.
 
@@ -28,37 +28,50 @@ Turns any YouTube URL or local video file into one or more **9:16 vertical Reels
    - Check if `mlx-whisper`, `faster-whisper`, or `openai-whisper` is installed locally; if present, run `python3 scripts/reels_cli.py transcribe "<SOURCE>" --out-dir "<SCRATCH_DIR>"` to generate millisecond-accurate `transcript_ms.txt`.
    - If none is installed, ask the user whether to **(A) auto-install `faster-whisper` / `openai-whisper` and transcribe**, or **(B) let the user paste a transcript / `.srt` file**.
 
-### Step 2: Mandatory Auto-Cleaning (自動清稿)
-Before planning segments or subtitles:
-- Fix ASR homophone typos (e.g., place names, proper nouns, domain terms).
+### Step 2: Mandatory Auto-Cleaning (自動清稿) & Density Analysis
+Run silently in the background before Interaction 1:
+- Fix ASR homophone typos (place names, proper nouns, domain terms).
 - Strip verbal filler words (`那個`、`就是`、`然後`、`嗯`) from **display subtitles** while keeping the exact millisecond timestamps of the original spoken audio intact.
+- Do **NOT** slice long videos mechanically every N minutes. Strip small talk/ads and group into standalone Knowledge Units.
 
-### Step 3: Information-Density Segmentation & Multi-Select Confirmation
-Do **NOT** slice long videos mechanically every N minutes. Strip small talk/ads, identify standalone Knowledge Units, and present a **Segment Proposal Table** always containing:
-- **`Part 0｜約 30 秒精彩預告（Teaser）`** (~25–35s rapid montage of the 3–5 punchiest original-voice lines).
-- **`全集精華（不分段，單支涵蓋整集核心重點）`** (~90–120s single cohesive Reel).
-- **`Part 1 .. Part N`** (independent topic segments sized by effective information density).
+### Step 3: Interaction 1 — Direction, Mode & Pacing Selection
+> **CRITICAL UX RULE**: Print the complete **Segment Proposal Table** in visible chat text **FIRST** (always including `Part 0｜約 30 秒精彩預告`, `全集精華（不分段）`, and `Part 1..N` with estimated duration & core highlights), and **ONLY THEN** call `ask_question` **once** combining 3 questions:
+1. **Segments to export** (`is_multi_select: true`): `Part 0｜約 30 秒精彩預告（Teaser）`, `全集精華（不分段，約 90–120 秒）`, `Part 1..N`.
+2. **Visual Mode** (single select):
+   - **`A｜系統預設字卡樣式`**（內建深海軍藍科技 UI ＋ 暖米白字卡 ＋ 底部特黑粗黑體字幕，極速 10 秒出片）
+   - **`B1｜完整圖文插畫海報 ＋ 底部粗黑體同步字幕（推薦）`**（5 張 9:16 滿版資訊插畫海報，預留底部 28% 放粗黑體同步字幕）
+   - **`B2｜純圖文插畫海報（無動態字幕，純配原音）`**（5 張 9:16 滿版資訊插畫海報，預留底部 18% 避開社群欄）
+3. **Voice Pacing** (single select): `1.08x 微加速（推薦）` vs. `1.0x 原速`.
 
-Unless the user said **`直接輸出`** (which skips confirmation and renders defaults), use `ask_question` (`is_multi_select: true`) to let the user pick which segments to batch-export (and pacing speed `1.0x` vs. `1.08x`).
+*(If the user explicitly wrote **`直接輸出`**, skip Step 3 & Step 4 and export Path A defaults directly.)*
 
-### Step 4: Keyframe Storyboard Approval (關鍵影格分鏡表確認)
-For the selected segment(s), present a concise **Keyframe Storyboard Table** (beat timeline, original-voice timestamps, cleaned heavy-bold subtitles, and visual focus) so the user can review/adjust lines **before** any visual rendering or image prompting happens.
+### Step 4: Interaction 2 — Mode-Specific Keyframe Storyboard Approval
+> **CRITICAL UX RULE — NO BLIND POPUPS**: **NEVER** call `ask_question` to confirm a storyboard! Output the complete, mode-specific **Keyframe Storyboard Table** directly in the chat reply so the user can freely scroll and inspect every line, then end your turn with a plain-text prompt right below the table:
+- **If Path A was chosen**: Show each beat's original-voice timestamp, short card headline (4–8 chars, never duplicating full subtitles), and cleaned heavy-bold subtitle. End with:
+  > 以上分鏡表請過目，確認沒問題請回覆「OK」，或直接告訴我要修改哪一句。
+- **If Path B1 or B2 was chosen**: Show the **5 Posters (`01.png`–`05.png`)** mapping — for each poster, list its spoken segment timestamps, cleaned subtitles (for B1), poster headline, and numbered takeaways. End with:
+  > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處），並順便告訴我生圖方式：**① 原生模型自動生圖（最省事，遇 503 自動切備援）** 或 **② 給我 5 組提示詞，我自己用外部工具（ChatGPT / Midjourney）生**。
 
-### Step 5: Visual Mode Selection (二選一分流)
-Ask the user to pick one of two clean visual paths:
+### Step 5: Visual Asset Preparation
+#### Path A: 系統預設字卡樣式（Fast 10s Render）
+- Uses built-in dark navy technical grid / golden radar CSS (or optional user backgrounds in `assets/bg_cover|main|outro.png`) + cream keyword cards (4–8 chars) + top pill & progress dots + bottom **Heavy Bold (`特黑粗黑體`)** subtitles, switching cards every ~3–5s.
 
-#### Path A: 系統預設字卡樣式（Built-in Dark-UI Cards — Fast 10s Render）
-- Uses built-in dark navy technical grid / golden radar CSS (or optional user backgrounds in `assets/bg_cover|main|outro.png`) + cream keyword cards (4–8 chars, never duplicating full subtitles) + top pill & progress dots + bottom **Heavy Bold (`特黑粗黑體`)** subtitles.
-- Dense visual pacing: switches cards every ~3–5 seconds.
-
-#### Path B: 完整圖文插畫海報模式（Complete 9:16 Illustrated Poster Mode）
-- **Shared 5-Image Rule (Scheme A)**: Even when the user multi-selected multiple segments (e.g., `Part 0` + `全集精華`), generate **one shared set of 5 tailored `9:16` illustrated infographic poster prompts** covering the 5 core visual beats of the episode.
-- First ask the user which **Poster Subtitle Variant** they want (because the generated prompts differ in bottom margin!):
-  - **B1｜插畫海報 ＋ 底部粗黑體同步字幕（推薦）**：Prompts explicitly include all hand-drawn titles, illustrations, and numbered takeaways inside **`Y: 6%–72%`** (right edge `10%` clear) and reserve **`Y: 72%–100%`（底部 28%）** as clean solid/gradient space for synced Heavy Bold subtitles + FB/IG caption bar.
-  - **B2｜純插畫海報（無動態字幕，純配原音）**：Prompts place all titles, illustrations, and takeaways inside **`Y: 6%–82%`** (right edge `10%` clear) and reserve **`Y: 82%–100%`（底部 18%）** clear of the FB/IG caption bar (giving +10% more canvas for artwork).
-- Give the user the **5 copy-paste-ready prompts** (with the confirmed keyframe titles & bullet text embedded directly into each prompt) and specify the exact drop folder & filenames: `<WORKSPACE_DIR>/posters/01.png` through `05.png` (or `<SKILL_DIR>/assets/posters/`).
-- **Pause and wait** until the user generates the 5 images in their preferred tool (ChatGPT / Midjourney / etc., with their own character IP if desired) and replies ready.
-- Upon resuming: visually inspect the uploaded posters via `read_file`, then render with **`poster_mode: true`** in `storyboard.json` — **zero dark scrim, zero top header bar, zero center white card** (100% pure poster art, adding ONLY the bottom heavy-bold subtitle box for B1, or zero overlays for B2!). Hold each poster steadily across 1–3 consecutive spoken sentences (~6–15s) so viewers can comfortably read the poster.
+#### Path B1 / B2: 完整圖文插畫海報模式（Shared 5-Poster Rule）
+- **Shared 5-Image Rule (Scheme A)**: Even when multiple segments were selected (e.g., `Part 0` + `全集精華`), use **one shared set of 5 `9:16` illustrated infographic posters** (`<WORKSPACE_DIR>/posters/01.png`–`05.png`) with a unified **Style Anchor** (consistent art style, color palette, typography, and safe-zone layout):
+  - **B1 Safe Zone**: All hand-drawn titles, illustrations, and numbered takeaways inside **`Y: 6%–72%`** (right edge `10%` clear); reserve **`Y: 72%–100%`（底部 28%）** clean solid/gradient space for synced Heavy Bold subtitles + FB/IG caption bar.
+  - **B2 Safe Zone**: All titles, illustrations, and takeaways inside **`Y: 6%–82%`** (right edge `10%` clear); reserve **`Y: 82%–100%`（底部 18%）** clear of FB/IG caption bar.
+- **If User Chose ① Native Image Generation (`image-generator`)**:
+  - **Anti-503 Sequential Protocol**: Generate strictly **1 image at a time (Concurrency = 1)** — never launch multiple `image-generator` subagents in parallel. Wait **3–5 seconds** after saving one image before starting the next.
+  - **Bounded Backoff Retry**: If a single image hits HTTP `503`, retry up to **2 times** (wait `10s`, then `25s`).
+  - **Checkpointing**: Save every succeeded image immediately to `<WORKSPACE_DIR>/posters/01.png`–`05.png`.
+  - **Graceful 503 Fallback**: If any image still fails after 2 retries, **keep all already-saved images** and present 3 options:
+    - **（甲）改用外部模型生圖**：Immediately output **ALL 5 complete copy-paste prompts** (never only the failed subset, to guarantee 100% consistent art style across all 5 posters!) with the unified Style Anchor, while noting which filenames already exist in `posters/` in case the user prefers overwriting all 5 or only filling missing ones.
+    - **（乙）稍後再重試失敗的張數**
+    - **（丙）改用 A 系統預設字卡直接出片**
+- **If User Chose ② External Image Generation**:
+  - Output **all 5 copy-paste-ready 9:16 prompts** sharing the exact same **Style Anchor** and B1/B2 safe zone, plus a one-line tip to paste prompts 1→5 sequentially in the same ChatGPT conversation (optionally attaching their own character IP) for maximum visual consistency.
+  - Specify exact folder & filenames (`<WORKSPACE_DIR>/posters/01.png`–`05.png`) and **pause** until the user replies ready.
+- **Rendering Posters**: Visually inspect the 5 posters via `read_file`, then render with **`poster_mode: true`** in `storyboard.json` — **zero dark scrim, zero top header bar, zero center white card** (adding ONLY the bottom heavy-bold subtitle box for B1, or zero overlays for B2). Hold each poster steadily across 1–3 consecutive spoken sentences (~6–15s).
 
 ### Step 6: Original Voice Extraction (`cut-clips`)
 Both Path A and Path B share the exact same audio extraction engine, with rhythm tuned by segment type:
@@ -89,7 +102,7 @@ python3 scripts/reels_cli.py mux-video \
 ```
 
 **Mandatory Verification**:
-1. Visually inspect 2–3 rendered PNGs via `read_file` (verify safe zones, zero text collision, zero orphan wraps; `reels_cli.py` also enforces Aspect-Ratio Guard so landscape images are never cropped into 9:16).
+1. Visually inspect 2–3 rendered PNGs via `read_file` (verify safe zones, zero text collision, zero orphan wraps; `reels_cli.py` enforces Aspect-Ratio Guard so landscape images are never cropped into 9:16).
 2. Confirm `mux-video` prints `start_time=0.000000` on both streams and audible `mean_volume` (`-18 dB` to `-12 dB`).
 3. Always increment filename suffix (`_v2.mp4`, `_v3.mp4`) when re-exporting.
 

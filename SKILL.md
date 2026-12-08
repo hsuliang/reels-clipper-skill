@@ -15,7 +15,7 @@ description: >
   export.
 ---
 
-# Reels Clipper Skill v3.3（跨平台原音 Reels 全通路生圖版）
+# Reels Clipper Skill v3.4（跨平台原音 Reels 全通路生圖＋雙角色參考版）
 
 Turns any YouTube URL or local video file into one or more **9:16 vertical Reels (`1080×1920`)** preserving **100% original voice**, with a clean, zero-friction, cross-platform workflow for macOS and Windows.
 
@@ -51,16 +51,16 @@ Run silently in the background before Interaction 1:
 > **CRITICAL UX RULE — NO BLIND POPUPS**: **NEVER** call `ask_question` to confirm a storyboard! Output the complete, mode-specific **Keyframe Storyboard Table** directly in the chat reply so the user can freely scroll and inspect every line, then end your turn with a plain-text prompt right below the table:
 - **If Path A was chosen**: Show each beat's original-voice timestamp, short card headline (4–8 chars, never duplicating full subtitles), and cleaned heavy-bold subtitle. End with:
   > 以上分鏡表請過目，確認沒問題請回覆「OK」，或直接告訴我要修改哪一句。
-- **If Path B1 or B2 was chosen**: Show the **5 Posters (`01.png`–`05.png`)** mapping — for each poster, list its spoken segment timestamps, cleaned subtitles (for B1), poster headline, and numbered takeaways. Right below the table, invite the user to **optionally attach 1–2 per-episode guest/protagonist reference images** (if `assets/refs/` has permanent mascot refs, mention they will also be included unless the user opts out) and choose the image generation method:
+- **If Path B1 or B2 was chosen**: Show the **5 Posters (`01.png`–`05.png`)** mapping — for each poster, list its spoken segment timestamps, cleaned subtitles (for B1), poster headline, and numbered takeaways. Right below the table, invite the user to optionally use workspace reference folders (`<WORKSPACE_DIR>/refs/host/` for permanent mascot/host and `<WORKSPACE_DIR>/refs/guest/` for this episode's guest, or paste/name files directly) and choose the image generation method:
   - **If `check-api` returned `has_api_key: true`** (show API fast-lane first):
-    > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集有特定來賓／主角造型，歡迎直接貼上 1–2 張參考圖），並選擇生圖方式：
+    > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集要帶入角色參考圖，請放入工作資料夾的 `refs/host/`（常駐角色）與 `refs/guest/`（本集來賓），或直接告知檔名／貼圖），並選擇生圖方式：
     > - **⚡① 自備付費 Gemini API 極速生圖（推薦，預設 `gemini-3-pro-image-preview` 2K，約 60 秒全自動存檔）**
     > - **② 開網頁版 ChatGPT 自動代操並存檔（`chatgpt.com`，支援自訂角色專案，免 API 費）**
     > - **③ 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費）**
     > - **④ Antigravity 原生模型自動生圖（遇 `503/429` 自動切換備援）**
     > - **⑤ 給我 5 組風格鎖定提示詞，我自己用外部工具生**
   - **If `check-api` returned `has_api_key: false`** (hide API option completely for zero friction):
-    > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集有特定來賓／主角造型，歡迎直接貼上 1–2 張參考圖），並選擇生圖方式：
+    > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集要帶入角色參考圖，請放入工作資料夾的 `refs/host/`（常駐角色）與 `refs/guest/`（本集來賓），或直接告知檔名／貼圖），並選擇生圖方式：
     > - **① Antigravity 原生模型自動生圖（遇 `503/429` 自動切換備援）**
     > - **② 開網頁版 ChatGPT 自動代操並存檔（`chatgpt.com`，免 API 費，首次登入一次即可）**
     > - **③ 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費，首次登入一次即可）**
@@ -71,30 +71,36 @@ Run silently in the background before Interaction 1:
 - Uses built-in dark navy technical grid / golden radar CSS (or optional user backgrounds in `assets/bg_cover|main|outro.png`) + cream keyword cards (4–8 chars) + top pill & progress dots + bottom **Heavy Bold (`特黑粗黑體`)** subtitles, switching cards every ~3–5s.
 
 #### Path B1 / B2: 完整圖文插畫海報模式（Shared 5-Poster Rule）
-- **Shared 5-Image Rule (Scheme A)**: Even when multiple segments were selected (e.g., `Part 0` + `全集精華`), use **one shared set of 5 `9:16` illustrated infographic posters** (`<WORKSPACE_DIR>/posters/01.png`–`05.png`) with a unified **Style Anchor** (consistent art style, color palette, typography, and safe-zone layout):
-  - **B1 Safe Zone**: All hand-drawn titles, illustrations, and numbered takeaways inside **`Y: 6%–72%`** (right edge `10%` clear); reserve **`Y: 72%–100%`（底部 28%）** clean solid/gradient space for synced Heavy Bold subtitles + FB/IG caption bar.
-  - **B2 Safe Zone**: All titles, illustrations, and takeaways inside **`Y: 6%–82%`** (right edge `10%` clear); reserve **`Y: 82%–100%`（底部 18%）** clear of FB/IG caption bar.
+- **Reference Image Resolution (`<WORKSPACE_DIR>/refs/host/` & `<WORKSPACE_DIR>/refs/guest/`)**:
+  1. **Explicit filenames win**: If the user named specific files (e.g., `refs/guest/謝老師.jpg`), use ONLY those specified files without asking again.
+  2. **Multi-image disambiguation**: If the user did NOT name specific files and either `refs/host/` or `refs/guest/` contains **more than 1 image**, visually inspect all images via `read_file` and list them with brief descriptions (e.g., `1. bo.png（眼鏡吉祥物）`, `2. ep184.jpg（牛仔外套老師）`) so the user can pick which ones to include in one line — never blindly mix leftover photos from previous episodes.
+  3. **Role binding & mandatory reference directive**: Whenever reference image(s) are selected, **physically upload/pass them** to the image engine AND prepend a mandatory Character Reference Directive to all 5 prompts clearly binding each image's role (`host` = permanent mascot/host, `guest` = this episode's speaker/guest), requiring faithful preservation of hairstyle, outfit, accessories, and likeness in a **warm hand-drawn chibi / stylized cartoon illustration style (NOT a photorealistic photo)** with 100% consistency across all 5 posters.
+- **Shared 5-Image Rule & Strict Painterly Safe-Zone Wording (Scheme A)**:
+  - Even when multiple segments were selected (e.g., `Part 0` + `全集精華`), use **one shared set of 5 `9:16` illustrated infographic posters** (`<WORKSPACE_DIR>/posters/01.png`–`05.png`) with a unified **Style Anchor**.
+  - **CRITICAL Prompting Rule**: Express strict Reels 9:16 safe zones in **natural visual composition language** (NEVER raw CSS/pixel coordinates like `Y: 6%–72%` that trigger Web Gemini text-AI refusals):
+    - **B1（海報＋底部粗黑體同步字幕）**：Lock `9:16 直式海報`, place all hand-drawn titles, characters, and numbered takeaway boxes in the upper & middle area with comfortable top & right margins, and strictly require **「畫面最下方約三分之一必須保留完全乾淨、無文字、無人物、無雜物的純色／柔和漸層留白區，供後製放字幕」**.
+    - **B2（純海報無動態字幕）**：Lock `9:16 直式海報`, keep top & right margins clear, and strictly require **「畫面最下方約五分之一保持乾淨無重要文字，避免被手機短影音介面遮擋」**.
 - **Method A — Paid Gemini API (`generate-posters`)**:
   - Save the 5 unified-style prompts to `<SCRATCH_DIR>/prompts.json` and run:
     ```bash
     python3 scripts/reels_cli.py generate-posters \
       --prompts-json "<SCRATCH_DIR>/prompts.json" \
       --out-dir "<WORKSPACE_DIR>/posters" \
-      [--ref "<GUEST_REF_IMAGE>"] [--size 2K] [--aspect 9:16]
+      [--ref "<HOST_REF_IMAGE>"] [--ref "<GUEST_REF_IMAGE>"] [--size 2K] [--aspect 9:16]
     ```
-  - Automatically includes permanent refs from `assets/refs/` (unless `--no-skill-refs` is passed) plus any `--ref` guest photos, saves `01.png`–`05.png` sequentially, retries `503` up to 2x, and exits with code `42` on `429` for immediate fallback.
+  - Saves `01.png`–`05.png` sequentially, retries `503` up to 2x, and exits with code `42` on `429` for immediate fallback.
 - **Method B — Automated Web ChatGPT (`browser` subagent, `Model: "flash"`)**:
-  - If permanent refs (`assets/refs/*`) or per-episode guest photo(s) exist, copy them as single-segment filenames into `<Artifact Directory Path>/browser_sandbox/uploads/`.
+  - Copy the selected `host` / `guest` reference image(s) (if any) as single-segment filenames into `<Artifact Directory Path>/browser_sandbox/uploads/`.
   - Invoke `browser` subagent (`Model: "flash"`) to open `https://chatgpt.com/` (if not signed in, pause once for user sign-in, then resume via `send_message`).
-  - Instruct the browser subagent to **batch-complete all 5 images + click download on each image continuously without pausing to ask the user per image**: upload reference image(s), submit prompts 1→5 sequentially in the SAME conversation (or user's specified project/GPT chat), and download all 5 images.
+  - Instruct the browser subagent to **actually upload the reference image(s) via the web upload button**, then **batch-complete all 5 images + click download on each image continuously without pausing to ask the user per image** in the SAME conversation (or user's specified project/GPT chat).
   - Copy & rename the 5 downloaded images into `<WORKSPACE_DIR>/posters/01.png`–`05.png`.
 - **Method C — Automated Web Gemini (`browser` subagent, `Model: "flash"`) — Anti-Refusal Protocol**:
-  - Stage reference image(s) into `<Artifact Directory Path>/browser_sandbox/uploads/` (if any).
+  - Stage the selected `host` / `guest` reference image(s) into `<Artifact Directory Path>/browser_sandbox/uploads/` (if any).
   - Invoke `browser` subagent (`Model: "flash"`) to open `https://gemini.google.com/` (pause once only if Google sign-in is required).
   - **CRITICAL Anti-Refusal Rules (prevents "我是文字型 AI，這超出我的能力範圍了")**:
     1. **Activate Image Mode First**: Before sending prompt 1, click **Tools (工具) → Create image (建立圖片)** so Gemini routes directly to its image generator rather than text mode.
-    2. **Natural Drawing Prompt Wording**: Begin every prompt with an explicit drawing verb (`請生成一張 9:16 直式手繪卡通插畫海報圖片：...`), express safe zones in natural composition terms (e.g., 「所有標題與重點放在畫面上半部與中段，畫面最下方保留約四分之一乾淨純色留白區」 instead of raw `Y: 6%–72%` coordinates), and explicitly request **cute chibi cartoon / stylized vector illustration** (never photorealistic likeness of real people).
-    3. **Break Chained Refusals**: If Gemini still replies "我是文字型 AI", immediately open a **fresh New Chat**, re-enable **Create image**, and retry with a simplified drawing prompt (never keep retrying inside a chat that already refused).
+    2. **Upload Refs + Natural Painterly Prompt**: Actually upload any staged reference image(s) via the web upload button, begin every prompt with an explicit drawing verb (`請生成一張 9:16 直式手繪卡通插畫海報圖片：...`), use the strict painterly safe-zone wording above (no CSS/pixel coordinates), and require **warm hand-drawn chibi / stylized cartoon illustration** preserving reference likeness (never photorealistic photos).
+    3. **Break Chained Refusals**: If Gemini still replies "我是文字型 AI", immediately open a **fresh New Chat**, re-enable **Create image**, re-upload refs, and retry with a simplified drawing prompt (never keep retrying inside a chat that already refused).
     4. **Zero-Interruption Batch Download**: Instruct the browser subagent to generate and click the download icon for **all 5 images continuously** without pausing to ask the user before downloading each image.
   - Copy & rename the 5 downloaded images into `<WORKSPACE_DIR>/posters/01.png`–`05.png`.
 - **Method D — Native `image-generator` (with Anti-503/429 Protocol)**:

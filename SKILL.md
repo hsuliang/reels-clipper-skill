@@ -15,7 +15,7 @@ description: >
   export.
 ---
 
-# Reels Clipper Skill v3.4（跨平台原音 Reels 全通路生圖＋雙角色參考版）
+# Reels Clipper Skill v3.5（跨平台原音 Reels 全通路生圖＋社群上架文版）
 
 Turns any YouTube URL or local video file into one or more **9:16 vertical Reels (`1080×1920`)** preserving **100% original voice**, with a clean, zero-friction, cross-platform workflow for macOS and Windows.
 
@@ -54,7 +54,7 @@ Run silently in the background before Interaction 1:
 - **If Path B1 or B2 was chosen**: Show the **5 Posters (`01.png`–`05.png`)** mapping — for each poster, list its spoken segment timestamps, cleaned subtitles (for B1), poster headline, and numbered takeaways. Right below the table, invite the user to optionally use workspace reference folders (`<WORKSPACE_DIR>/refs/host/` for permanent mascot/host and `<WORKSPACE_DIR>/refs/guest/` for this episode's guest, or paste/name files directly) and choose the image generation method:
   - **If `check-api` returned `has_api_key: true`** (show API fast-lane first):
     > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集要帶入角色參考圖，請放入工作資料夾的 `refs/host/`（常駐角色）與 `refs/guest/`（本集來賓），或直接告知檔名／貼圖），並選擇生圖方式：
-    > - **⚡① 自備付費 Gemini API 極速生圖（推薦，預設 `gemini-3-pro-image-preview` 2K，約 60 秒全自動存檔）**
+    > - **⚡① 自備付費 Gemini API 極速生圖（推薦，預設 `gemini-3.1-flash-image-preview` 1K，約 40 秒全自動存檔；需要更精細可告知改用 Pro）**
     > - **② 開網頁版 ChatGPT 自動代操並存檔（`chatgpt.com`，支援自訂角色專案，免 API 費）**
     > - **③ 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費）**
     > - **④ Antigravity 原生模型自動生圖（遇 `503/429` 自動切換備援）**
@@ -86,7 +86,7 @@ Run silently in the background before Interaction 1:
     python3 scripts/reels_cli.py generate-posters \
       --prompts-json "<SCRATCH_DIR>/prompts.json" \
       --out-dir "<WORKSPACE_DIR>/posters" \
-      [--ref "<HOST_REF_IMAGE>"] [--ref "<GUEST_REF_IMAGE>"] [--size 2K] [--aspect 9:16]
+      [--ref "<HOST_REF_IMAGE>"] [--ref "<GUEST_REF_IMAGE>"] [--size 1K] [--aspect 9:16]
     ```
   - Saves `01.png`–`05.png` sequentially, retries `503` up to 2x, and exits with code `42` on `429` for immediate fallback.
 - **Method B — Automated Web ChatGPT (`browser` subagent, `Model: "flash"`)**:
@@ -143,16 +143,17 @@ python3 scripts/reels_cli.py mux-video \
   --out "<WORKSPACE_DIR>/<OUTPUT_NAME>.mp4"
 ```
 
-**Mandatory Verification**:
+**Mandatory Verification & Social Caption Delivery**:
 1. Visually inspect 2–3 rendered PNGs via `read_file` (verify safe zones, zero text collision, zero orphan wraps; `reels_cli.py` enforces Aspect-Ratio Guard so landscape images are never cropped into 9:16).
 2. Confirm `mux-video` prints `start_time=0.000000` on both streams and audible `mean_volume` (`-18 dB` to `-12 dB`).
 3. Always increment filename suffix (`_v2.mp4`, `_v3.mp4`) when re-exporting.
+4. **Mandatory Ready-to-Post Social Caption**: In the final delivery reply, right below the clickable `.mp4` link(s), ALWAYS provide a punchy, ready-to-copy **social media post caption under 100 Traditional Chinese characters (100 字以內)** including **3–5 relevant `#hashtag`s** tailored for FB Reels / IG Reels / YouTube Shorts (if multiple segments were exported, provide one concise <100-char caption per video).
 
 ---
 
 ## Cross-Platform Prerequisites (macOS & Windows)
 - `python3` (3.9+), `ffmpeg` & `ffprobe` on PATH, `yt-dlp` on PATH, Google Chrome or Microsoft Edge.
 - Optional for captionless videos: `mlx-whisper` (macOS) or `faster-whisper` / `openai-whisper`.
-- Optional for paid API fast-lane: `GEMINI_API_KEY` in environment or `<SKILL_DIR>/.env` (gitignored); optional `GEMINI_IMAGE_MODEL` (defaults to `gemini-3-pro-image-preview`, or set `gemini-3.1-flash-image-preview`).
+- Optional for paid API fast-lane: `GEMINI_API_KEY` in environment or `<SKILL_DIR>/.env` (gitignored); optional `GEMINI_IMAGE_MODEL` (defaults to `gemini-3.1-flash-image-preview` at `1K`; upgrade to `gemini-3-pro-image-preview` anytime).
 - **macOS**: Uses `aac_at` (Apple AudioToolbox) + `Lantinghei TC Heavy`.
 - **Windows**: Automatically uses `aac` (`aac_low`, `192k`, `44.1 kHz`) + `os.devnull` (`NUL`) + auto-detected Chrome/Edge + `Noto Sans TC Black` / `Microsoft JhengHei Bold`.

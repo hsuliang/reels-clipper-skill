@@ -561,7 +561,7 @@ def _load_dotenv_values() -> dict:
 def _get_api_config():
     dotenv = _load_dotenv_values()
     api_key = os.environ.get("GEMINI_API_KEY") or dotenv.get("GEMINI_API_KEY") or ""
-    model = os.environ.get("GEMINI_IMAGE_MODEL") or dotenv.get("GEMINI_IMAGE_MODEL") or "gemini-3-pro-image-preview"
+    model = os.environ.get("GEMINI_IMAGE_MODEL") or dotenv.get("GEMINI_IMAGE_MODEL") or "gemini-3.1-flash-image-preview"
     skill_dir = Path(__file__).resolve().parent.parent
     refs_dir = skill_dir / "assets" / "refs"
     perm_refs = []
@@ -736,8 +736,8 @@ def main():
     p1d = sub.add_parser("generate-posters")
     p1d.add_argument("--prompts-json", required=True, help="JSON list of prompts or {filename, prompt} objects")
     p1d.add_argument("--out-dir", required=True, help="Folder to save 01.png..05.png")
-    p1d.add_argument("--model", default=None, help="Override Gemini image model (default: gemini-3-pro-image-preview)")
-    p1d.add_argument("--size", default="2K", choices=["0.5K", "1K", "2K", "4K"])
+    p1d.add_argument("--model", default=None, help="Override Gemini image model (default: gemini-3.1-flash-image-preview)")
+    p1d.add_argument("--size", default="1K", choices=["0.5K", "1K", "2K", "4K"])
     p1d.add_argument("--aspect", default="9:16")
     p1d.add_argument("--ref", action="append", default=[], help="Guest/protagonist reference image path (repeatable)")
     p1d.add_argument("--no-skill-refs", action="store_true", help="Ignore permanent reference images in assets/refs/")

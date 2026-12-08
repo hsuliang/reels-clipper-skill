@@ -1,10 +1,10 @@
-# Reels Clipper Skill (`reels-clipper` v3.4)
+# Reels Clipper Skill (`reels-clipper` v3.5)
 
-跨平台（macOS / Windows / Linux）Antigravity Agent Skill：只要丟一個 **YouTube 連結** 或 **本地影片檔**，就能自動抓取（或轉錄）字幕、**自動清稿**、依**資訊密度**自動分段，並支援 **預設字卡模式** 與 **完整圖文插畫海報模式（支援工作資料夾 `refs/host/` 常駐角色＋`refs/guest/` 本集來賓雙參考圖、開網頁版 ChatGPT / Gemini 自動代操存檔、自動偵測付費 Gemini API 極速通道、原生生圖與 5 張提示詞）**，保留 **100% 原始聲音**批次輸出 9:16 直式 Reels 短影音！
+跨平台（macOS / Windows / Linux）Antigravity Agent Skill：只要丟一個 **YouTube 連結** 或 **本地影片檔**，就能自動抓取（或轉錄）字幕、**自動清稿**、依**資訊密度**自動分段，並支援 **預設字卡模式** 與 **完整圖文插畫海報模式（支援工作資料夾 `refs/host/` 常駐角色＋`refs/guest/` 本集來賓雙參考圖、開網頁版 ChatGPT / Gemini 自動代操存檔、自動偵測付費 Gemini API 極速通道、原生生圖與 5 張提示詞）**，保留 **100% 原始聲音**批次輸出 9:16 直式 Reels 短影音，並自動附贈 **100 字以內含 `#hashtag` 社群上架文**！
 
 ---
 
-## 功能特色（v3.4 全通路生圖＋雙角色參考版）
+## 功能特色（v3.5 全通路生圖＋社群上架文版）
 - **三層字幕備援＋自動清稿**：優先抓 YouTube 內建字幕／本地 `.srt`，無字幕則自動支援 Whisper 轉錄；自動修正辨識錯字與去除字幕贅字。
 - **先定方向、再看完整分鏡表（零盲盒確認）**：先看分段企劃表並一次決定輸出範圍與視覺模式，再直接於對話中檢視完整分鏡表，確認後才生圖與出片。
 - **兩大視覺模式自由切換**：
@@ -13,7 +13,7 @@
     - **開網頁版 ChatGPT / Gemini 自動代操並存檔**：免 API 費、用一般帳號登入一次即可自動連生 5 張並下載存成 `01.png`～`05.png`，有效避開 Antigravity `429`！（Gemini 內建防拒答規範：自動切換「建立圖片」模式＋卡通插畫提示詞）
     - **原生模型逐張自動生圖**：單張排隊＋`503` 退避重試＋`429` 秒切備援。
     - **外部 5 張風格鎖定提示詞**：適合在 ChatGPT / Midjourney 自訂畫風與角色。
-    - ***(進階選配)* 自備付費 Gemini API 極速通道**：僅當偵測到本機設定 `GEMINI_API_KEY` 時自動解鎖，呼叫 `gemini-3-pro-image-preview`（2K）約 60 秒全自動生圖存檔（可用 Google AI Pro 每月 \$10 開發者抵免額折抵）；一般使用者沒設 Key 完全看不到此選項，零門檻無干擾！
+    - ***(進階選配)* 自備付費 Gemini API 極速通道**：僅當偵測到本機設定 `GEMINI_API_KEY` 時自動解鎖，預設呼叫 `gemini-3.1-flash-image-preview`（1K，約 40 秒全自動存檔，亦支援隨時切換 `gemini-3-pro-image-preview`；可用 Google AI Pro 每月 \$10 開發者抵免額折抵）；一般使用者沒設 Key 完全看不到此選項，零門檻無干擾！
 - **100% 原始聲音＋跨平台驗證**：支援 `1.0x` 原速或 `1.08x` 微加速，自動偵測 Chrome / Edge、macOS `aac_at` 與 Windows `aac` 兩階段封裝、橫圖比例防呆，並強制執行 `ffprobe`＋`volumedetect` 確保每支影片都有聲清晰。
 
 ---
@@ -113,7 +113,7 @@
     - **精準防呆**：若你在回覆中直接指定檔名（例如「參考 `refs/guest/謝老師.jpg`」），就只用指定檔；若沒指定且資料夾內有多張圖，Agent 會**先看圖並列出清單讓你點名**，絕不誤用上一集殘留舊圖！
     - **強制參照**：只要有選定參考圖，不論用 API 或網頁版 ChatGPT / Gemini 代操，都會**實際上傳參考圖**並在 5 張提示詞開頭寫死「保留髮型、服裝與神韻，轉繪為溫暖手繪插畫風格且 5 張角色一致」。
   - 確認沒問題請回覆 **`OK`**（或告知修改處），並順便選擇生圖方式：
-    - **`⚡ 自備付費 Gemini API 極速生圖`** *(僅在電腦有設定 `GEMINI_API_KEY` 時自動出現)*：約 60 秒全自動產出 5 張 2K 9:16 海報並存檔。
+    - **`⚡ 自備付費 Gemini API 極速生圖`** *(僅在電腦有設定 `GEMINI_API_KEY` 時自動出現)*：預設使用 `gemini-3.1-flash-image-preview`（1K），約 40 秒全自動產出 5 張 9:16 海報並存檔。
     - **`開網頁版 ChatGPT 自動代操並存檔`**：由 Antigravity 內建瀏覽器開啟 `chatgpt.com`，自動上傳參考圖、在同一對話依序生完 5 張並連續下載存檔（支援自訂角色專案，免 API 費）。
     - **`開網頁版 Gemini 自動代操並存檔`**：由 Antigravity 內建瀏覽器開啟 `gemini.google.com` 並自動切換至「建立圖片」模式，上傳參考圖、依序生完 5 張並連續下載存檔（免 API 費）。
     - **`Antigravity 原生模型自動生圖`**：交由內建生圖模型逐張排隊生成；若遇 `503 / 429` 會自動切換救援。
@@ -123,7 +123,7 @@
 
 ### 步驟 4｜生圖與素材準備（僅 B1 / B2 插畫海報模式）
 
-- **選「⚡ 自備付費 Gemini API」**：自動帶入本集來賓參考圖（及 `assets/refs/` 內常駐角色圖），呼叫 `gemini-3-pro-image-preview`（或自訂 `gemini-3.1-flash-image-preview`）逐張產出 2K 9:16 海報並自動存進 `posters/01.png`～`05.png`，完成後直接出片。
+- **選「⚡ 自備付費 Gemini API」**：自動帶入本集來賓參考圖（`refs/guest/`）與常駐角色圖（`refs/host/`），預設呼叫 `gemini-3.1-flash-image-preview`（1K，亦可指定改用 `gemini-3-pro-image-preview`）逐張產出 9:16 海報並自動存進 `posters/01.png`～`05.png`，完成後直接出片。
 - **選「開網頁版 ChatGPT / Gemini 自動代操並存檔」**：
   - 首次使用時，若內建瀏覽器尚未登入帳號，系統會暫停請你在瀏覽器視窗**親手登入一次**（之後會記住登入狀態）。
   - 登入後 Agent 會自動在同一對話上傳參考圖、依序送出 5 組提示詞並**連續下載存成 `posters/01.png`～`05.png`**，完成後直接出片！
@@ -136,23 +136,24 @@
 
 ---
 
-### 步驟 5｜自動剪輯、品質檢核與交片
+### 步驟 5｜自動剪輯、品質檢核與交付成片＋上架文
 1. **原音剪輯**：從原影片精準擷取 100% 原始講者聲音，並依「預告快剪」或「完整敘事」自動調整呼吸留白與語速。
 2. **畫面合成與品管**：合成 9:16 高畫質影格（自動執行比例防呆避免橫圖被硬裁切），並由 Agent 實際檢視渲染後的圖檔確認無文字遮擋或異常斷行。
-3. **兩階段封裝與音量驗證**：輸出 `1080×1920`、30fps H.264 + 跨平台相容立體聲 AAC 的 `.mp4` 檔案，並透過 `ffprobe` 與 `volumedetect` 驗證影格同步與音量清晰後，直接提供可點擊的成片檔案連結！
+3. **兩階段封裝與音量驗證**：輸出 `1080×1920`、30fps H.264 + 跨平台相容立體聲 AAC 的 `.mp4` 檔案，並透過 `ffprobe` 與 `volumedetect` 驗證影格同步與音量清晰。
+4. **附贈社群上架文案**：交付成片連結時，會一併附上一段 **100 字以內（含 3–5 個 `#hashtag`）** 的精簡上架文案，直接複製就能發佈到 FB Reels / IG Reels / YouTube Shorts！
 
 ---
 
 ## 進階選配：設定付費 Gemini API Key 與常駐角色（一般使用者可完全略過）
 
-如果你本身有 Google AI Studio 付費 API Key，或想讓每一集都自動帶入固定吉祥物角色，只要在本機設定即可（皆已被 `.gitignore` 排除，不會上傳外洩）：
+如果你本身有 Google AI Studio 付費 API Key，只要在本機設定即可（已被 `.gitignore` 排除，不會上傳外洩）：
 
 1. **設定 API Key**：在 Skill 目錄建立 `~/.gemini/config/skills/reels-clipper/.env`（或在系統環境變數設定）：
    ```env
    GEMINI_API_KEY=你的_API_KEY
-   # 選配：預設使用 gemini-3-pro-image-preview（2K，繁中海報品質最佳）
-   # 若想更省錢提速，可改為 gemini-3.1-flash-image-preview
-   GEMINI_IMAGE_MODEL=gemini-3-pro-image-preview
+   # 選配：預設使用 gemini-3.1-flash-image-preview（1K，速度最快且高 CP 值）
+   # 若需最頂級複雜繁中排版，可改為 gemini-3-pro-image-preview
+   GEMINI_IMAGE_MODEL=gemini-3.1-flash-image-preview
    ```
-   > 💡 **省錢提示**：若你訂閱了 Google AI Pro（含 Google Developer Program 每月 **\$10 美元** 開發者抵免額），只要在 Google AI Studio 綁定同一個 Cloud Billing Account 並勾選自動套用抵免額，每月就能免費折抵約 **14 集（74 張 2K Pro 海報）** 的生圖費！
+   > 💡 **省錢提示**：若你訂閱了 Google AI Pro（含 Google Developer Program 每月 **\$10 美元** 開發者抵免額），只要在 Google AI Studio 綁定同一個 Cloud Billing Account 並勾選自動套用抵免額，用預設 `3.1-flash`（1K）每月約可免費做 **20–50 集**（用 `3-pro` 2K 也可做約 **14 集**）！
 2. **常駐角色與來賓參考圖**：直接放在工作資料夾的 `refs/host/`（常駐角色）與 `refs/guest/`（本集來賓）即可，不需放在隱藏資料夾！

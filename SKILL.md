@@ -62,9 +62,11 @@ Run silently in the background before Interaction 1:
   - **B2 Safe Zone**: All titles, illustrations, and takeaways inside **`Y: 6%–82%`** (right edge `10%` clear); reserve **`Y: 82%–100%`（底部 18%）** clear of FB/IG caption bar.
 - **If User Chose ① Native Image Generation (`image-generator`)**:
   - **Anti-503 Sequential Protocol**: Generate strictly **1 image at a time (Concurrency = 1)** — never launch multiple `image-generator` subagents in parallel. Wait **3–5 seconds** after saving one image before starting the next.
-  - **Bounded Backoff Retry**: If a single image hits HTTP `503`, retry up to **2 times** (wait `10s`, then `25s`).
+  - **Smart Error Handling (`503` vs. `429`)**:
+    - On **HTTP `503` (server overload)**: Retry up to **2 times** per image (wait `10s`, then `25s`).
+    - On **HTTP `429` (`RESOURCE_EXHAUSTED` / image quota reached)**: **Skip retries immediately** (do not waste time retrying) and go straight to the Graceful Fallback below.
   - **Checkpointing**: Save every succeeded image immediately to `<WORKSPACE_DIR>/posters/01.png`–`05.png`.
-  - **Graceful 503 Fallback**: If any image still fails after 2 retries, **keep all already-saved images** and present 3 options:
+  - **Graceful `503` / `429` Fallback**: Keep all already-saved images and present 3 options:
     - **（甲）改用外部模型生圖**：Immediately output **ALL 5 complete copy-paste prompts** (never only the failed subset, to guarantee 100% consistent art style across all 5 posters!) with the unified Style Anchor, while noting which filenames already exist in `posters/` in case the user prefers overwriting all 5 or only filling missing ones.
     - **（乙）稍後再重試失敗的張數**
     - **（丙）改用 A 系統預設字卡直接出片**

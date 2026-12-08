@@ -10,11 +10,12 @@ description: >
   popups), per-episode guest/protagonist reference images, and two visual
   paths: (A) Built-in Dark-UI Card Mode, or (B1/B2) Complete 9:16 Illustrated
   Poster Mode supporting auto-detected paid Gemini API (gemini-3-pro-image /
-  3.1-flash-image), automated Web Gemini browser generation, native sequential
-  generation (anti-503/429 fallback), or 5-prompt external export.
+  3.1-flash-image), automated Web Gemini or Web ChatGPT browser generation,
+  native sequential generation (anti-503/429 fallback), or 5-prompt external
+  export.
 ---
 
-# Reels Clipper Skill v3.2（跨平台原音 Reels 全通路生圖版）
+# Reels Clipper Skill v3.3（跨平台原音 Reels 全通路生圖版）
 
 Turns any YouTube URL or local video file into one or more **9:16 vertical Reels (`1080×1920`)** preserving **100% original voice**, with a clean, zero-friction, cross-platform workflow for macOS and Windows.
 
@@ -54,14 +55,16 @@ Run silently in the background before Interaction 1:
   - **If `check-api` returned `has_api_key: true`** (show API fast-lane first):
     > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集有特定來賓／主角造型，歡迎直接貼上 1–2 張參考圖），並選擇生圖方式：
     > - **⚡① 自備付費 Gemini API 極速生圖（推薦，預設 `gemini-3-pro-image-preview` 2K，約 60 秒全自動存檔）**
-    > - **② 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費）**
-    > - **③ Antigravity 原生模型自動生圖（遇 `503/429` 自動切換備援）**
-    > - **④ 給我 5 組風格鎖定提示詞，我自己用外部工具生**
+    > - **② 開網頁版 ChatGPT 自動代操並存檔（`chatgpt.com`，支援自訂角色專案，免 API 費）**
+    > - **③ 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費）**
+    > - **④ Antigravity 原生模型自動生圖（遇 `503/429` 自動切換備援）**
+    > - **⑤ 給我 5 組風格鎖定提示詞，我自己用外部工具生**
   - **If `check-api` returned `has_api_key: false`** (hide API option completely for zero friction):
     > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集有特定來賓／主角造型，歡迎直接貼上 1–2 張參考圖），並選擇生圖方式：
     > - **① Antigravity 原生模型自動生圖（遇 `503/429` 自動切換備援）**
-    > - **② 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費，首次登入一次即可）**
-    > - **③ 給我 5 組風格鎖定提示詞，我自己用外部工具生**
+    > - **② 開網頁版 ChatGPT 自動代操並存檔（`chatgpt.com`，免 API 費，首次登入一次即可）**
+    > - **③ 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費，首次登入一次即可）**
+    > - **④ 給我 5 組風格鎖定提示詞，我自己用外部工具生**
 
 ### Step 5: Visual Asset Preparation
 #### Path A: 系統預設字卡樣式（Fast 10s Render）
@@ -80,19 +83,29 @@ Run silently in the background before Interaction 1:
       [--ref "<GUEST_REF_IMAGE>"] [--size 2K] [--aspect 9:16]
     ```
   - Automatically includes permanent refs from `assets/refs/` (unless `--no-skill-refs` is passed) plus any `--ref` guest photos, saves `01.png`–`05.png` sequentially, retries `503` up to 2x, and exits with code `42` on `429` for immediate fallback.
-- **Method B — Automated Web Gemini (`browser` subagent, `Model: "flash"`)**:
+- **Method B — Automated Web ChatGPT (`browser` subagent, `Model: "flash"`)**:
   - If permanent refs (`assets/refs/*`) or per-episode guest photo(s) exist, copy them as single-segment filenames into `<Artifact Directory Path>/browser_sandbox/uploads/`.
-  - Invoke `browser` subagent (`Model: "flash"`) to open `https://gemini.google.com/` (if not signed in, pause and ask the user to sign in once in the browser pane, then resume via `send_message`).
-  - Upload the reference image(s) (if any) and submit prompts 1→5 sequentially **in the same Gemini conversation** for maximum visual consistency, downloading each generated image.
+  - Invoke `browser` subagent (`Model: "flash"`) to open `https://chatgpt.com/` (if not signed in, pause once for user sign-in, then resume via `send_message`).
+  - Instruct the browser subagent to **batch-complete all 5 images + click download on each image continuously without pausing to ask the user per image**: upload reference image(s), submit prompts 1→5 sequentially in the SAME conversation (or user's specified project/GPT chat), and download all 5 images.
   - Copy & rename the 5 downloaded images into `<WORKSPACE_DIR>/posters/01.png`–`05.png`.
-- **Method C — Native `image-generator` (with Anti-503/429 Protocol)**:
+- **Method C — Automated Web Gemini (`browser` subagent, `Model: "flash"`) — Anti-Refusal Protocol**:
+  - Stage reference image(s) into `<Artifact Directory Path>/browser_sandbox/uploads/` (if any).
+  - Invoke `browser` subagent (`Model: "flash"`) to open `https://gemini.google.com/` (pause once only if Google sign-in is required).
+  - **CRITICAL Anti-Refusal Rules (prevents "我是文字型 AI，這超出我的能力範圍了")**:
+    1. **Activate Image Mode First**: Before sending prompt 1, click **Tools (工具) → Create image (建立圖片)** so Gemini routes directly to its image generator rather than text mode.
+    2. **Natural Drawing Prompt Wording**: Begin every prompt with an explicit drawing verb (`請生成一張 9:16 直式手繪卡通插畫海報圖片：...`), express safe zones in natural composition terms (e.g., 「所有標題與重點放在畫面上半部與中段，畫面最下方保留約四分之一乾淨純色留白區」 instead of raw `Y: 6%–72%` coordinates), and explicitly request **cute chibi cartoon / stylized vector illustration** (never photorealistic likeness of real people).
+    3. **Break Chained Refusals**: If Gemini still replies "我是文字型 AI", immediately open a **fresh New Chat**, re-enable **Create image**, and retry with a simplified drawing prompt (never keep retrying inside a chat that already refused).
+    4. **Zero-Interruption Batch Download**: Instruct the browser subagent to generate and click the download icon for **all 5 images continuously** without pausing to ask the user before downloading each image.
+  - Copy & rename the 5 downloaded images into `<WORKSPACE_DIR>/posters/01.png`–`05.png`.
+- **Method D — Native `image-generator` (with Anti-503/429 Protocol)**:
   - **Sequential only (Concurrency = 1)**: Generate strictly **1 image at a time**, waiting **3–5s** after saving each file.
   - **Smart Error Handling**: On `503`, retry up to **2 times** (`10s`, `25s`). On `429 RESOURCE_EXHAUSTED`, **skip retries immediately**.
-  - **Graceful `503` / `429` Fallback**: Keep already-saved images in `posters/` and offer 3 choices:
-    - **（甲）改開網頁版 Gemini 自動代操並存檔**（避開 Antigravity `429`，免費帳號也能用）
-    - **（乙）改用外部工具自己生**：Output **ALL 5 complete Style-Anchored prompts** (never only the failed subset, so art style stays 100% consistent across all 5 posters!) while noting which filenames already exist in `posters/`.
-    - **（丙）改用 A 系統預設字卡直接出片**
-- **Method D — External 5 Prompts**:
+  - **Graceful `503` / `429` Fallback**: Keep already-saved images in `posters/` and offer 4 choices:
+    - **（甲）改開網頁版 ChatGPT 自動代操並存檔**（免 API 費、避開 Antigravity `429`）
+    - **（乙）改開網頁版 Gemini 自動代操並存檔**（免 API 費、避開 Antigravity `429`）
+    - **（丙）改用外部工具自己生**：Output **ALL 5 complete Style-Anchored prompts** (never only the failed subset, so art style stays 100% consistent across all 5 posters!) while noting which filenames already exist in `posters/`.
+    - **（丁）改用 A 系統預設字卡直接出片**
+- **Method E — External 5 Prompts**:
   - Output **all 5 copy-paste-ready 9:16 prompts** sharing the same **Style Anchor** and B1/B2 safe zone, plus a tip to paste prompts 1→5 sequentially in the same ChatGPT/Gemini conversation (attaching any guest/character ref image). Specify `<WORKSPACE_DIR>/posters/01.png`–`05.png` and **pause** until user replies ready.
 - **Rendering Posters**: Visually inspect the 5 posters via `read_file`, then render with **`poster_mode: true`** in `storyboard.json` — **zero dark scrim, zero top header bar, zero center white card** (adding ONLY the bottom heavy-bold subtitle box for B1, or zero overlays for B2). Hold each poster steadily across 1–3 consecutive spoken sentences (~6–15s).
 

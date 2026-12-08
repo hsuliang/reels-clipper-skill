@@ -5,15 +5,16 @@ description: >
   local video file into one or more 9:16 vertical educational Reels (Facebook
   Reels / IG Reels / YouTube Shorts) using the speaker's 100% original voice.
   Supports no-caption Whisper fallback, mandatory transcript cleaning,
-  information-density auto-segmentation (including ~30s Teaser & Full-Episode),
+  information-density auto-segmentation (~30s Teaser & Full-Episode),
   mode-first selection, plain-text keyframe storyboard approval (no blind
-  popups), and two clean visual paths: (A) Built-in Dark-UI Card Mode, or
-  (B1/B2) Complete 9:16 Illustrated Poster Mode with native sequential
-  generation (anti-503 backoff + full 5-prompt external fallback) or direct
-  external prompt export.
+  popups), per-episode guest/protagonist reference images, and two visual
+  paths: (A) Built-in Dark-UI Card Mode, or (B1/B2) Complete 9:16 Illustrated
+  Poster Mode supporting auto-detected paid Gemini API (gemini-3-pro-image /
+  3.1-flash-image), automated Web Gemini browser generation, native sequential
+  generation (anti-503/429 fallback), or 5-prompt external export.
 ---
 
-# Reels Clipper Skill v3.1（跨平台原音 Reels 互動優化版）
+# Reels Clipper Skill v3.2（跨平台原音 Reels 全通路生圖版）
 
 Turns any YouTube URL or local video file into one or more **9:16 vertical Reels (`1080×1920`)** preserving **100% original voice**, with a clean, zero-friction, cross-platform workflow for macOS and Windows.
 
@@ -28,11 +29,11 @@ Turns any YouTube URL or local video file into one or more **9:16 vertical Reels
    - Check if `mlx-whisper`, `faster-whisper`, or `openai-whisper` is installed locally; if present, run `python3 scripts/reels_cli.py transcribe "<SOURCE>" --out-dir "<SCRATCH_DIR>"` to generate millisecond-accurate `transcript_ms.txt`.
    - If none is installed, ask the user whether to **(A) auto-install `faster-whisper` / `openai-whisper` and transcribe**, or **(B) let the user paste a transcript / `.srt` file**.
 
-### Step 2: Mandatory Auto-Cleaning (自動清稿) & Density Analysis
+### Step 2: Mandatory Auto-Cleaning, Density Analysis & Silent Capability Check
 Run silently in the background before Interaction 1:
-- Fix ASR homophone typos (place names, proper nouns, domain terms).
-- Strip verbal filler words (`那個`、`就是`、`然後`、`嗯`) from **display subtitles** while keeping the exact millisecond timestamps of the original spoken audio intact.
-- Do **NOT** slice long videos mechanically every N minutes. Strip small talk/ads and group into standalone Knowledge Units.
+- Fix ASR homophone typos (place names, proper nouns, domain terms) and strip verbal filler words (`那個`、`就是`、`然後`、`嗯`) from **display subtitles** while preserving exact original-voice timestamps.
+- Do **NOT** slice long videos mechanically every N minutes; strip small talk/ads and group into standalone Knowledge Units.
+- Run `python3 scripts/reels_cli.py check-api` to silently detect `has_api_key` (`GEMINI_API_KEY` in env or `<SKILL_DIR>/.env`), `default_model`, and any permanent mascot/brand reference images in `assets/refs/` (never prints secrets).
 
 ### Step 3: Interaction 1 — Direction, Mode & Pacing Selection
 > **CRITICAL UX RULE**: Print the complete **Segment Proposal Table** in visible chat text **FIRST** (always including `Part 0｜約 30 秒精彩預告`, `全集精華（不分段）`, and `Part 1..N` with estimated duration & core highlights), and **ONLY THEN** call `ask_question` **once** combining 3 questions:
@@ -49,8 +50,18 @@ Run silently in the background before Interaction 1:
 > **CRITICAL UX RULE — NO BLIND POPUPS**: **NEVER** call `ask_question` to confirm a storyboard! Output the complete, mode-specific **Keyframe Storyboard Table** directly in the chat reply so the user can freely scroll and inspect every line, then end your turn with a plain-text prompt right below the table:
 - **If Path A was chosen**: Show each beat's original-voice timestamp, short card headline (4–8 chars, never duplicating full subtitles), and cleaned heavy-bold subtitle. End with:
   > 以上分鏡表請過目，確認沒問題請回覆「OK」，或直接告訴我要修改哪一句。
-- **If Path B1 or B2 was chosen**: Show the **5 Posters (`01.png`–`05.png`)** mapping — for each poster, list its spoken segment timestamps, cleaned subtitles (for B1), poster headline, and numbered takeaways. End with:
-  > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處），並順便告訴我生圖方式：**① 原生模型自動生圖（最省事，遇 503 自動切備援）** 或 **② 給我 5 組提示詞，我自己用外部工具（ChatGPT / Midjourney）生**。
+- **If Path B1 or B2 was chosen**: Show the **5 Posters (`01.png`–`05.png`)** mapping — for each poster, list its spoken segment timestamps, cleaned subtitles (for B1), poster headline, and numbered takeaways. Right below the table, invite the user to **optionally attach 1–2 per-episode guest/protagonist reference images** (if `assets/refs/` has permanent mascot refs, mention they will also be included unless the user opts out) and choose the image generation method:
+  - **If `check-api` returned `has_api_key: true`** (show API fast-lane first):
+    > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集有特定來賓／主角造型，歡迎直接貼上 1–2 張參考圖），並選擇生圖方式：
+    > - **⚡① 自備付費 Gemini API 極速生圖（推薦，預設 `gemini-3-pro-image-preview` 2K，約 60 秒全自動存檔）**
+    > - **② 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費）**
+    > - **③ Antigravity 原生模型自動生圖（遇 `503/429` 自動切換備援）**
+    > - **④ 給我 5 組風格鎖定提示詞，我自己用外部工具生**
+  - **If `check-api` returned `has_api_key: false`** (hide API option completely for zero friction):
+    > 以上 5 張海報分鏡請過目，確認沒問題請回覆「OK」（或告知修改處；若本集有特定來賓／主角造型，歡迎直接貼上 1–2 張參考圖），並選擇生圖方式：
+    > - **① Antigravity 原生模型自動生圖（遇 `503/429` 自動切換備援）**
+    > - **② 開網頁版 Gemini 自動代操並存檔（`gemini.google.com`，免 API 費，首次登入一次即可）**
+    > - **③ 給我 5 組風格鎖定提示詞，我自己用外部工具生**
 
 ### Step 5: Visual Asset Preparation
 #### Path A: 系統預設字卡樣式（Fast 10s Render）
@@ -60,19 +71,29 @@ Run silently in the background before Interaction 1:
 - **Shared 5-Image Rule (Scheme A)**: Even when multiple segments were selected (e.g., `Part 0` + `全集精華`), use **one shared set of 5 `9:16` illustrated infographic posters** (`<WORKSPACE_DIR>/posters/01.png`–`05.png`) with a unified **Style Anchor** (consistent art style, color palette, typography, and safe-zone layout):
   - **B1 Safe Zone**: All hand-drawn titles, illustrations, and numbered takeaways inside **`Y: 6%–72%`** (right edge `10%` clear); reserve **`Y: 72%–100%`（底部 28%）** clean solid/gradient space for synced Heavy Bold subtitles + FB/IG caption bar.
   - **B2 Safe Zone**: All titles, illustrations, and takeaways inside **`Y: 6%–82%`** (right edge `10%` clear); reserve **`Y: 82%–100%`（底部 18%）** clear of FB/IG caption bar.
-- **If User Chose ① Native Image Generation (`image-generator`)**:
-  - **Anti-503 Sequential Protocol**: Generate strictly **1 image at a time (Concurrency = 1)** — never launch multiple `image-generator` subagents in parallel. Wait **3–5 seconds** after saving one image before starting the next.
-  - **Smart Error Handling (`503` vs. `429`)**:
-    - On **HTTP `503` (server overload)**: Retry up to **2 times** per image (wait `10s`, then `25s`).
-    - On **HTTP `429` (`RESOURCE_EXHAUSTED` / image quota reached)**: **Skip retries immediately** (do not waste time retrying) and go straight to the Graceful Fallback below.
-  - **Checkpointing**: Save every succeeded image immediately to `<WORKSPACE_DIR>/posters/01.png`–`05.png`.
-  - **Graceful `503` / `429` Fallback**: Keep all already-saved images and present 3 options:
-    - **（甲）改用外部模型生圖**：Immediately output **ALL 5 complete copy-paste prompts** (never only the failed subset, to guarantee 100% consistent art style across all 5 posters!) with the unified Style Anchor, while noting which filenames already exist in `posters/` in case the user prefers overwriting all 5 or only filling missing ones.
-    - **（乙）稍後再重試失敗的張數**
+- **Method A — Paid Gemini API (`generate-posters`)**:
+  - Save the 5 unified-style prompts to `<SCRATCH_DIR>/prompts.json` and run:
+    ```bash
+    python3 scripts/reels_cli.py generate-posters \
+      --prompts-json "<SCRATCH_DIR>/prompts.json" \
+      --out-dir "<WORKSPACE_DIR>/posters" \
+      [--ref "<GUEST_REF_IMAGE>"] [--size 2K] [--aspect 9:16]
+    ```
+  - Automatically includes permanent refs from `assets/refs/` (unless `--no-skill-refs` is passed) plus any `--ref` guest photos, saves `01.png`–`05.png` sequentially, retries `503` up to 2x, and exits with code `42` on `429` for immediate fallback.
+- **Method B — Automated Web Gemini (`browser` subagent, `Model: "flash"`)**:
+  - If permanent refs (`assets/refs/*`) or per-episode guest photo(s) exist, copy them as single-segment filenames into `<Artifact Directory Path>/browser_sandbox/uploads/`.
+  - Invoke `browser` subagent (`Model: "flash"`) to open `https://gemini.google.com/` (if not signed in, pause and ask the user to sign in once in the browser pane, then resume via `send_message`).
+  - Upload the reference image(s) (if any) and submit prompts 1→5 sequentially **in the same Gemini conversation** for maximum visual consistency, downloading each generated image.
+  - Copy & rename the 5 downloaded images into `<WORKSPACE_DIR>/posters/01.png`–`05.png`.
+- **Method C — Native `image-generator` (with Anti-503/429 Protocol)**:
+  - **Sequential only (Concurrency = 1)**: Generate strictly **1 image at a time**, waiting **3–5s** after saving each file.
+  - **Smart Error Handling**: On `503`, retry up to **2 times** (`10s`, `25s`). On `429 RESOURCE_EXHAUSTED`, **skip retries immediately**.
+  - **Graceful `503` / `429` Fallback**: Keep already-saved images in `posters/` and offer 3 choices:
+    - **（甲）改開網頁版 Gemini 自動代操並存檔**（避開 Antigravity `429`，免費帳號也能用）
+    - **（乙）改用外部工具自己生**：Output **ALL 5 complete Style-Anchored prompts** (never only the failed subset, so art style stays 100% consistent across all 5 posters!) while noting which filenames already exist in `posters/`.
     - **（丙）改用 A 系統預設字卡直接出片**
-- **If User Chose ② External Image Generation**:
-  - Output **all 5 copy-paste-ready 9:16 prompts** sharing the exact same **Style Anchor** and B1/B2 safe zone, plus a one-line tip to paste prompts 1→5 sequentially in the same ChatGPT conversation (optionally attaching their own character IP) for maximum visual consistency.
-  - Specify exact folder & filenames (`<WORKSPACE_DIR>/posters/01.png`–`05.png`) and **pause** until the user replies ready.
+- **Method D — External 5 Prompts**:
+  - Output **all 5 copy-paste-ready 9:16 prompts** sharing the same **Style Anchor** and B1/B2 safe zone, plus a tip to paste prompts 1→5 sequentially in the same ChatGPT/Gemini conversation (attaching any guest/character ref image). Specify `<WORKSPACE_DIR>/posters/01.png`–`05.png` and **pause** until user replies ready.
 - **Rendering Posters**: Visually inspect the 5 posters via `read_file`, then render with **`poster_mode: true`** in `storyboard.json` — **zero dark scrim, zero top header bar, zero center white card** (adding ONLY the bottom heavy-bold subtitle box for B1, or zero overlays for B2). Hold each poster steadily across 1–3 consecutive spoken sentences (~6–15s).
 
 ### Step 6: Original Voice Extraction (`cut-clips`)
@@ -113,5 +134,6 @@ python3 scripts/reels_cli.py mux-video \
 ## Cross-Platform Prerequisites (macOS & Windows)
 - `python3` (3.9+), `ffmpeg` & `ffprobe` on PATH, `yt-dlp` on PATH, Google Chrome or Microsoft Edge.
 - Optional for captionless videos: `mlx-whisper` (macOS) or `faster-whisper` / `openai-whisper`.
+- Optional for paid API fast-lane: `GEMINI_API_KEY` in environment or `<SKILL_DIR>/.env` (gitignored); optional `GEMINI_IMAGE_MODEL` (defaults to `gemini-3-pro-image-preview`, or set `gemini-3.1-flash-image-preview`).
 - **macOS**: Uses `aac_at` (Apple AudioToolbox) + `Lantinghei TC Heavy`.
 - **Windows**: Automatically uses `aac` (`aac_low`, `192k`, `44.1 kHz`) + `os.devnull` (`NUL`) + auto-detected Chrome/Edge + `Noto Sans TC Black` / `Microsoft JhengHei Bold`.

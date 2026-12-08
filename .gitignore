@@ -3,8 +3,12 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Keep personal brand assets local (never leak private IP to GitHub)
+# Keep local API keys & personal brand/guest assets private (never leak to GitHub)
+.env
+*.env
 assets/*.png
 assets/*.jpg
 assets/*.jpeg
 assets/scenes/
+assets/refs/
+assets/posters/

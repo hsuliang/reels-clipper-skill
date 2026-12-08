@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-reels_cli.py — Cross-platform (macOS / Windows / Linux) helper CLI for reels-clipper Skill v2.
+reels_cli.py — Cross-platform (macOS / Windows / Linux) helper CLI for reels-clipper Skill v3.2.
 
 Subcommands:
   fetch-transcript  Fetch YouTube metadata & millisecond-accurate captions via InnerTube API.
+  transcribe        Local Whisper fallback when a video has no built-in subtitles.
+  check-api         Safely detect GEMINI_API_KEY (env or local .env) & permanent refs without printing secrets.
+  generate-posters  Generate 9:16 illustrated posters via user's paid Gemini API Key (supports guest/character refs).
   cut-clips         Extract & crossfade original voice clips from YouTube URL or local video.
   render-frames     Render 1080x1920 9:16 HTML/CSS frames with Reels Safe Zones, custom backgrounds,
-                    progress dots, and cross-platform Heavy Bold subtitles (特黑粗黑體).
+                    poster_mode, progress dots, and cross-platform Heavy Bold subtitles (特黑粗黑體).
   mux-video         Two-stage CFR H.264 + OS-native AAC mux with cross-platform audio verification.
 """
-import argparse, base64, html, json, os, platform, re, shutil, subprocess, sys, urllib.request, xml.etree.ElementTree as ET
+import argparse, base64, html, json, os, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request, xml.etree.ElementTree as ET
 from pathlib import Path
 
 IS_MAC = platform.system() == "Darwin"
@@ -538,8 +541,182 @@ def cmd_transcribe(args):
     print("ERROR: No local Whisper installed (install faster-whisper or openai-whisper).", file=sys.stderr)
     sys.exit(2)
 
+def _load_dotenv_values() -> dict:
+    """Read key=value pairs from <SKILL_DIR>/.env if present (never prints secrets)."""
+    skill_dir = Path(__file__).resolve().parent.parent
+    env_file = skill_dir / ".env"
+    vals = {}
+    if env_file.exists():
+        for raw in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k:
+                vals[k] = v
+    return vals
+
+def _get_api_config():
+    dotenv = _load_dotenv_values()
+    api_key = os.environ.get("GEMINI_API_KEY") or dotenv.get("GEMINI_API_KEY") or ""
+    model = os.environ.get("GEMINI_IMAGE_MODEL") or dotenv.get("GEMINI_IMAGE_MODEL") or "gemini-3-pro-image-preview"
+    skill_dir = Path(__file__).resolve().parent.parent
+    refs_dir = skill_dir / "assets" / "refs"
+    perm_refs = []
+    if refs_dir.exists():
+        for p in sorted(refs_dir.iterdir()):
+            if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                perm_refs.append(str(p))
+    return api_key, model, perm_refs
+
+def cmd_check_api(args):
+    """Safely check if GEMINI_API_KEY and permanent character refs exist (never prints the key)."""
+    api_key, model, perm_refs = _get_api_config()
+    print(json.dumps({
+        "has_api_key": bool(api_key),
+        "default_model": model,
+        "permanent_refs": perm_refs,
+    }, ensure_ascii=False))
+
+def _mime_for_path(p: Path) -> str:
+    ext = p.suffix.lower()
+    if ext in (".jpg", ".jpeg"):
+        return "image/jpeg"
+    if ext == ".webp":
+        return "image/webp"
+    return "image/png"
+
+def _post_gemini_json(url: str, api_key: str, payload: dict, tmp_dir: Path) -> tuple[int, str]:
+    """POST JSON payload via curl (avoids Python SSL cert issues on macOS/proxies) with urllib fallback."""
+    payload_file = tmp_dir / "_gemini_req.json"
+    payload_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    curl_bin = shutil.which("curl")
+    try:
+        if curl_bin:
+            resp_file = tmp_dir / "_gemini_resp.json"
+            proc = subprocess.run([
+                curl_bin, "-sS", "-X", "POST", url,
+                "-H", "Content-Type: application/json",
+                "-H", f"x-goog-api-key: {api_key}",
+                "--data-binary", f"@{payload_file}",
+                "-o", str(resp_file),
+                "-w", "%{http_code}",
+            ], capture_output=True, text=True)
+            code = int(proc.stdout.strip()) if proc.stdout.strip().isdigit() else 0
+            body = resp_file.read_text(encoding="utf-8", errors="replace") if resp_file.exists() else proc.stderr
+            resp_file.unlink(missing_ok=True)
+            return code, body
+        req = urllib.request.Request(
+            url,
+            data=payload_file.read_bytes(),
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                return r.status, r.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode("utf-8", errors="replace")
+    finally:
+        payload_file.unlink(missing_ok=True)
+
+def cmd_generate_posters(args):
+    """Generate 9:16 illustrated posters sequentially using user's paid GEMINI_API_KEY."""
+    api_key, default_model, perm_refs = _get_api_config()
+    if not api_key:
+        print("ERROR: GEMINI_API_KEY not found in environment or <SKILL_DIR>/.env", file=sys.stderr)
+        sys.exit(2)
+
+    model = args.model or default_model
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_items = json.loads(Path(args.prompts_json).read_text(encoding="utf-8"))
+    items = []
+    for idx, it in enumerate(raw_items, 1):
+        if isinstance(it, str):
+            items.append({"filename": f"{idx:02d}.png", "prompt": it})
+        else:
+            items.append({
+                "filename": it.get("filename") or f"{idx:02d}.png",
+                "prompt": it["prompt"],
+            })
+
+    ref_paths = []
+    if not args.no_skill_refs:
+        ref_paths.extend(perm_refs)
+    if args.ref:
+        ref_paths.extend(args.ref)
+
+    ref_parts = []
+    for rp in ref_paths:
+        p = Path(rp)
+        if p.exists():
+            b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+            ref_parts.append({"inline_data": {"mime_type": _mime_for_path(p), "data": b64}})
+        else:
+            print(f"WARN: Reference image not found, skipping: {rp}", file=sys.stderr)
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    saved = []
+
+    for idx, item in enumerate(items, 1):
+        out_path = out_dir / item["filename"]
+        parts = list(ref_parts) + [{"text": item["prompt"]}]
+        payload = {
+            "contents": [{"role": "user", "parts": parts}],
+            "generationConfig": {
+                "responseModalities": ["TEXT", "IMAGE"],
+                "imageConfig": {
+                    "aspectRatio": args.aspect,
+                    "imageSize": args.size,
+                },
+            },
+        }
+
+        backoff = [10, 25]
+        attempt = 0
+        while True:
+            attempt += 1
+            code, body = _post_gemini_json(url, api_key, payload, out_dir)
+            if code == 200:
+                data = json.loads(body)
+                img_bytes = None
+                for cand in data.get("candidates", []):
+                    for part in cand.get("content", {}).get("parts", []):
+                        inline = part.get("inlineData") or part.get("inline_data")
+                        if inline and inline.get("data"):
+                            img_bytes = base64.b64decode(inline["data"])
+                            break
+                    if img_bytes:
+                        break
+                if img_bytes:
+                    out_path.write_bytes(img_bytes)
+                    saved.append(str(out_path))
+                    print(f"OK [{idx}/{len(items)}] {model} ({args.size} {args.aspect}) -> {out_path} ({len(img_bytes)} bytes)")
+                    break
+                print(f"ERROR [{idx}/{len(items)}]: HTTP 200 but no image returned: {body[:400]}", file=sys.stderr)
+                sys.exit(1)
+            elif code == 429:
+                print(f"ERROR_429 [{idx}/{len(items)}]: Quota exhausted (RESOURCE_EXHAUSTED). Saved so far: {len(saved)}", file=sys.stderr)
+                sys.exit(42)
+            elif code == 503 and attempt <= len(backoff):
+                wait_s = backoff[attempt - 1]
+                print(f"WARN [{idx}/{len(items)}]: HTTP 503 overload, retrying in {wait_s}s...", file=sys.stderr)
+                time.sleep(wait_s)
+            else:
+                print(f"ERROR [{idx}/{len(items)}]: HTTP {code}: {body[:400]}", file=sys.stderr)
+                sys.exit(53 if code == 503 else 1)
+
+        if idx < len(items):
+            time.sleep(2)
+
+    print(f"ALL_DONE: {len(saved)}/{len(items)} posters saved in {out_dir}")
+
 def main():
-    p = argparse.ArgumentParser(description="reels-clipper v3.0 cross-platform helper CLI")
+    p = argparse.ArgumentParser(description="reels-clipper v3.2 cross-platform helper CLI")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     p1 = sub.add_parser("fetch-transcript")
@@ -552,6 +729,19 @@ def main():
     p1b.add_argument("--out-dir", required=True)
     p1b.add_argument("--model", default="small")
     p1b.set_defaults(func=cmd_transcribe)
+
+    p1c = sub.add_parser("check-api")
+    p1c.set_defaults(func=cmd_check_api)
+
+    p1d = sub.add_parser("generate-posters")
+    p1d.add_argument("--prompts-json", required=True, help="JSON list of prompts or {filename, prompt} objects")
+    p1d.add_argument("--out-dir", required=True, help="Folder to save 01.png..05.png")
+    p1d.add_argument("--model", default=None, help="Override Gemini image model (default: gemini-3-pro-image-preview)")
+    p1d.add_argument("--size", default="2K", choices=["0.5K", "1K", "2K", "4K"])
+    p1d.add_argument("--aspect", default="9:16")
+    p1d.add_argument("--ref", action="append", default=[], help="Guest/protagonist reference image path (repeatable)")
+    p1d.add_argument("--no-skill-refs", action="store_true", help="Ignore permanent reference images in assets/refs/")
+    p1d.set_defaults(func=cmd_generate_posters)
 
     p2 = sub.add_parser("cut-clips")
     p2.add_argument("--source", required=True)

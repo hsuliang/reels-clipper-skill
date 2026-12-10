@@ -15,6 +15,7 @@
     - **外部 5 張風格鎖定提示詞**：適合在 ChatGPT / Midjourney 自訂畫風與角色。
     - ***(進階選配)* 自備付費 Gemini API 極速通道**：僅當偵測到本機設定 `GEMINI_API_KEY` 時自動解鎖，預設呼叫 `gemini-3.1-flash-image-preview`（1K，約 40 秒全自動存檔，亦支援隨時切換 `gemini-3-pro-image-preview`；可用 Google AI Pro 每月 \$10 開發者抵免額折抵）；一般使用者沒設 Key 完全看不到此選項，零門檻無干擾！
 - **100% 原始聲音＋跨平台驗證**：支援 `1.0x` 原速或 `1.08x` 微加速，自動偵測 Chrome / Edge、macOS `aac_at` 與 Windows `aac` 兩階段封裝、橫圖比例防呆，並強制執行 `ffprobe`＋`volumedetect` 確保每支影片都有聲清晰。
+- **頂部安全留白與字幕區零重疊防呆（Top-Margin & Subtitle-Clearance Guard）**：針對網頁版 ChatGPT／Gemini 產出較修長（如 `916×1717`）或大標貼頂的海報，於渲染前自動補上約 `110px` 自然背景頂部留白，並將主體內容框精準對齊至 `y = 110..1420` 的標準 `1080×1920` 安全區，確保頂部標題零裁切、底部卡片與 B1 粗黑體字幕框 100% 零重疊。
 
 ---
 
